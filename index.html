@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Spam Detection Suite</title>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Confetti Library -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- Chart.js for History Graph -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* --- CSS VARIABLES --- */
+        :root {
+            /* Dark Mode (Default) */
+            --bg-gradient: linear-gradient(-45deg, #0f0c29, #302b63, #24243e, #141e30);
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-main: #ffffff;
+            --text-muted: rgba(255, 255, 255, 0.6);
+            --primary: #00c9a7;
+            --secondary: #005bea;
+            --danger: #ff416c;
+            --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            --input-bg: rgba(0, 0, 0, 0.3);
+        }
+
+        /* Light Mode Override */
+        body.light-mode {
+            --bg-gradient: linear-gradient(120deg, #fdfbfb 0%, #ebedee 100%);
+            --glass-bg: rgba(255, 255, 255, 0.65);
+            --glass-border: rgba(255, 255, 255, 0.4);
+            --text-main: #2d3436;
+            --text-muted: #636e72;
+            --input-bg: rgba(255, 255, 255, 0.5);
+            --card-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; outline: none; }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: var(--bg-gradient);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            overflow-x: hidden;
+            padding: 20px;
+            transition: background 0.5s ease;
+        }
+
+        /* --- BACKGROUND BLOBS --- */
+        .blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            z-index: -1;
+            opacity: 0.6;
+            animation: float 10s infinite alternate;
+        }
+        .blob-1 { top: 10%; left: 10%; width: 300px; height: 300px; background: var(--secondary); }
+        .blob-2 { bottom: 10%; right: 10%; width: 250px; height: 250px; background: var(--primary); animation-delay: -5s; }
+
+        @keyframes gradientBG { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+        @keyframes float { 0% { transform: translate(0, 0); } 100% { transform: translate(30px, 50px); } }
+
+        /* --- MAIN LAYOUT --- */
+        .container {
+            display: flex;
+            gap: 30px;
+            width: 100%;
+            max-width: 1000px;
+            align-items: flex-start;
+        }
+
+        /* --- LEFT COLUMN: MAIN CARD --- */
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            box-shadow: var(--card-shadow);
+            border-radius: 24px;
+            padding: 40px;
+            flex: 2;
+            text-align: center;
+            animation: fadeInUp 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+        }
+
+        /* --- RIGHT COLUMN: HISTORY SIDEBAR --- */
+        .history-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            box-shadow: var(--card-shadow);
+            border-radius: 24px;
+            padding: 20px;
+            flex: 1;
+            height: 100%;
+            min-height: 400px;
+            animation: slideInRight 0.8s ease-out forwards;
+            display: flex;
+            flex-direction: column;
+        }
+
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes slideInRight { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: translateX(0); } }
+
+        /* --- TYPOGRAPHY & HEADER --- */
+        h1 { font-weight: 700; margin-bottom: 5px; letter-spacing: 1px; }
+        .subtitle { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 25px; display: block;}
+        
+        .theme-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            color: var(--text-main);
+            padding: 10px;
+            border-radius: 50%;
+            cursor: pointer;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: 0.3s;
+        }
+        .theme-toggle:hover { transform: rotate(15deg) scale(1.1); }
+
+        /* --- INPUT AREA --- */
+        .input-group { position: relative; width: 100%; margin-bottom: 15px; }
+        
+        textarea {
+            width: 100%;
+            min-height: 120px;
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid var(--glass-border);
+            background: var(--input-bg);
+            color: var(--text-main);
+            font-family: 'Poppins', sans-serif;
+            font-size: 15px;
+            resize: none;
+            transition: 0.3s;
+            line-height: 1.5;
+        }
+        
+        textarea:focus { border-color: var(--primary); box-shadow: 0 0 15px rgba(0, 201, 167, 0.2); }
+        
+        /* Keyword Highlighting Class (applied by JS) */
+        .highlight-spam {
+            background-color: rgba(255, 65, 108, 0.3);
+            border-radius: 3px;
+            padding: 0 2px;
+            font-weight: bold;
+        }
+
+        .input-tools {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .tool-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 14px;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .tool-btn:hover { color: var(--secondary); }
+        .tool-btn.recording { color: var(--danger); animation: pulse 1s infinite; }
+
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+
+        .char-count { font-size: 0.8rem; color: var(--text-muted); }
+
+        /* --- BUTTONS --- */
+        .main-btn {
+            width: 100%;
+            padding: 15px;
+            font-size: 18px;
+            font-weight: 600;
+            border-radius: 12px;
+            border: none;
+            cursor: pointer;
+            background: linear-gradient(135deg, var(--secondary), var(--primary));
+            color: white;
+            box-shadow: 0 4px 15px rgba(0, 91, 234, 0.4);
+            transition: 0.3s;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .main-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0, 201, 167, 0.6); }
+        .main-btn:active { transform: scale(0.98); }
+
+        /* --- RESULT AREA --- */
+        .result-container {
+            margin-top: 25px;
+            padding: 20px;
+            border-radius: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            display: none; /* Hidden by default */
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .result-container.active { display: block; }
+        
+        .result-header { font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); margin-bottom: 5px; }
+        .result-text { font-size: 24px; font-weight: 700; color: var(--primary); }
+        .result-text.spam { color: var(--danger); }
+        
+        .copy-btn {
+            margin-top: 10px;
+            background: transparent;
+            border: 1px solid var(--glass-border);
+            color: var(--text-muted);
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+        .copy-btn:hover { background: rgba(255,255,255,0.1); }
+
+        @keyframes popIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+
+        /* --- HISTORY STYLES --- */
+        .history-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 15px; border-bottom: 1px solid var(--glass-border); padding-bottom: 10px; }
+        .history-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        
+        /* Scrollbar Styling */
+        .history-list::-webkit-scrollbar { width: 5px; }
+        .history-list::-webkit-scrollbar-thumb { background: var(--glass-border); border-radius: 5px; }
+
+        .history-item {
+            background: rgba(255,255,255,0.03);
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: 0.2s;
+            border-left: 3px solid transparent;
+        }
+        .history-item:hover { background: rgba(255,255,255,0.08); }
+        .history-item.safe { border-left-color: var(--primary); }
+        .history-item.danger { border-left-color: var(--danger); }
+        .history-msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.8; }
+        .history-time { font-size: 0.7rem; color: var(--text-muted); margin-top: 3px; }
+
+        /* --- RESPONSIVE --- */
+        @media (max-width: 768px) {
+            .container { flex-direction: column; }
+            .glass-card, .history-panel { width: 100%; }
+            .blob { width: 150px; height: 150px; }
+        }
+
+        /* Hidden File Input */
+        #fileInput { display: none; }
+    </style>
+</head>
+<body>
+
+    <!-- Floating Background Blobs -->
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+
+    <!-- Theme Toggle -->
+    <button class="theme-toggle" onclick="toggleTheme()" title="Toggle Dark/Light Mode">
+        <i class="fas fa-moon" id="theme-icon"></i>
+    </button>
+
+    <div class="container">
+        <!-- LEFT: Main Interaction Area -->
+        <div class="glass-card">
+            <h1>Spam Detection AI</h1>
+            <span class="subtitle">Analyze messages with advanced NLP</span>
+
+            <form action="/predict" method="post" id="spamForm">
+                <div class="input-group">
+                    <textarea name="message" id="messageInput" placeholder="Type, paste, or dictate your message here..." required></textarea>
+                </div>
+
+                <div class="input-tools">
+                    <div style="display: flex; gap: 10px;">
+                        <!-- Voice Input -->
+                        <button type="button" class="tool-btn" id="micBtn" title="Voice to Text">
+                            <i class="fas fa-microphone"></i>
+                        </button>
+                        <!-- File Import -->
+                        <button type="button" class="tool-btn" onclick="document.getElementById('fileInput').click()" title="Import .txt">
+                            <i class="fas fa-file-upload"></i>
+                        </button>
+                        <input type="file" id="fileInput" accept=".txt" onchange="handleFileUpload(this)">
+                        <!-- Clear -->
+                        <button type="button" class="tool-btn" onclick="clearText()" title="Clear">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    </div>
+                    <div class="char-count"><span id="charVal">0</span> chars</div>
+                </div>
+
+                <button type="submit" class="main-btn" id="submitBtn">
+                    <span>Analyze Message</span>
+                    <i class="fas fa-shield-alt"></i>
+                </button>
+            </form>
+
+            <!-- Result Section (Hidden initially) -->
+            <div class="result-container" id="resultBox">
+                <div class="result-header">Analysis Result</div>
+                <div class="result-text" id="predictionText">{{ prediction }}</div>
+                <button class="copy-btn" onclick="copyResult()">Copy Result</button>
+            </div>
+        </div>
+
+        <!-- RIGHT: History & Stats -->
+        <div class="history-panel">
+            <div class="history-title">Recent Activity</div>
+            <div class="history-list" id="historyList">
+                <!-- JS will populate this -->
+                <div style="text-align:center; padding-top:20px; color: var(--text-muted); font-size: 0.8rem;">
+                    No history yet.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* --- 1. THEME TOGGLE --- */
+        function toggleTheme() {
+            document.body.classList.toggle('light-mode');
+            const icon = document.getElementById('theme-icon');
+            if(document.body.classList.contains('light-mode')) {
+                icon.classList.remove('fa-moon');
+                icon.classList.add('fa-sun');
+                localStorage.setItem('theme', 'light');
+            } else {
+                icon.classList.remove('fa-sun');
+                icon.classList.add('fa-moon');
+                localStorage.setItem('theme', 'dark');
+            }
+        }
+
+        // Load saved theme
+        if(localStorage.getItem('theme') === 'light') {
+            document.body.classList.add('light-mode');
+            document.getElementById('theme-icon').classList.remove('fa-moon');
+            document.getElementById('theme-icon').classList.add('fa-sun');
+        }
+
+        /* --- 2. AUTO-RESIZE & CHAR COUNT --- */
+        const tx = document.getElementById('messageInput');
+        const charVal = document.getElementById('charVal');
+
+        tx.setAttribute('style', 'height:' + (tx.scrollHeight) + 'px;overflow-y:hidden;');
+        tx.addEventListener("input", OnInput, false);
+
+        function OnInput() {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+            charVal.innerText = this.value.length;
+            
+            // Simple Keyword Highlighting (Visual feedback only)
+            highlightKeywords();
+        }
+
+        function clearText() {
+            tx.value = '';
+            OnInput();
+        }
+
+        /* --- 3. KEYWORD HIGHLIGHTING --- */
+        const spamKeywords = ['free', 'winner', 'urgent', 'cash', 'prize', 'claim', 'won', '100%', 'credit', 'loan'];
+        function highlightKeywords() {
+            // Note: In a real app with a contenteditable div, we would wrap spans.
+            // For a textarea, we can't style inner text. 
+            // Instead, let's just border flash if keywords are present.
+            const text = tx.value.toLowerCase();
+            const hasKeyword = spamKeywords.some(word => text.includes(word));
+            if(hasKeyword) {
+                tx.style.borderColor = 'rgba(255, 65, 108, 0.5)';
+            } else {
+                tx.style.borderColor = 'var(--glass-border)';
+            }
+        }
+
+        /* --- 4. VOICE TO TEXT --- */
+        const micBtn = document.getElementById('micBtn');
+        if ('webkitSpeechRecognition' in window) {
+            const recognition = new webkitSpeechRecognition();
+            recognition.continuous = false;
+            recognition.lang = 'en-US';
+
+            micBtn.addEventListener('click', () => {
+                recognition.start();
+                micBtn.classList.add('recording');
+            });
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                tx.value += (tx.value.length > 0 ? ' ' : '') + transcript;
+                OnInput();
+                micBtn.classList.remove('recording');
+            };
+
+            recognition.onerror = () => {
+                micBtn.classList.remove('recording');
+                alert("Voice recognition error. Please try again.");
+            };
+            
+            recognition.onend = () => {
+                 micBtn.classList.remove('recording');
+            };
+        } else {
+            micBtn.style.display = 'none'; // Hide if not supported
+        }
+
+        /* --- 5. FILE UPLOAD --- */
+        function handleFileUpload(input) {
+            const file = input.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    tx.value = e.target.result;
+                    OnInput();
+                };
+                reader.readAsText(file);
+            }
+        }
+
+        /* --- 6. RESULT HANDLING & CONFETTI --- */
+        const resultBox = document.getElementById('resultBox');
+        const predictionText = document.getElementById('predictionText');
+        const rawPrediction = "{{ prediction }}"; // Flask injects this
+
+        window.onload = function() {
+            // Check if there is a prediction from backend
+            if (rawPrediction && rawPrediction.trim() !== "") {
+                resultBox.classList.add('active');
+                predictionText.innerText = rawPrediction;
+                
+                // Determine type for styling
+                const isSpam = rawPrediction.toLowerCase().includes('spam');
+                if(isSpam) {
+                    predictionText.classList.add('spam');
+                } else {
+                    predictionText.classList.remove('spam');
+                    triggerConfetti(); // Party if it's safe!
+                }
+
+                // Add to history
+                addToHistory(tx.value, rawPrediction);
+            }
+            loadHistory();
+        };
+
+        function triggerConfetti() {
+            var duration = 2 * 1000;
+            var animationEnd = Date.now() + duration;
+            var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+
+            function randomInRange(min, max) {
+                return Math.random() * (max - min) + min;
+            }
+
+            var interval = setInterval(function() {
+                var timeLeft = animationEnd - Date.now();
+                if (timeLeft <= 0) {
+                    return clearInterval(interval);
+                }
+                var particleCount = 50 * (timeLeft / duration);
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+            }, 250);
+        }
+
+        /* --- 7. HISTORY (LOCAL STORAGE) --- */
+        function addToHistory(msg, result) {
+            if(!msg) return;
+            let history = JSON.parse(localStorage.getItem('spamHistory')) || [];
+            const newItem = {
+                msg: msg,
+                result: result,
+                time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+                id: Date.now()
+            };
+            history.unshift(newItem); // Add to top
+            if(history.length > 10) history.pop(); // Keep only last 10
+            localStorage.setItem('spamHistory', JSON.stringify(history));
+            renderHistory();
+        }
+
+        function loadHistory() {
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('historyList');
+            const history = JSON.parse(localStorage.getItem('spamHistory')) || [];
+            
+            if(history.length === 0) {
+                list.innerHTML = '<div style="text-align:center; padding-top:20px; color: var(--text-muted); font-size: 0.8rem;">No history yet.</div>';
+                return;
+            }
+
+            list.innerHTML = '';
+            history.forEach(item => {
+                const isSafe = !item.result.toLowerCase().includes('spam');
+                const div = document.createElement('div');
+                div.className = `history-item ${isSafe ? 'safe' : 'danger'}`;
+                div.innerHTML = `
+                    <div class="history-msg">${item.msg}</div>
+                    <div class="history-time">${item.result} • ${item.time}</div>
+                `;
+                div.onclick = () => {
+                    tx.value = item.msg;
+                    OnInput();
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                };
+                list.appendChild(div);
+            });
+        }
+
+        /* --- 8. COPY RESULT --- */
+        function copyResult() {
+            const text = predictionText.innerText;
+            navigator.clipboard.writeText(text).then(() => {
+                const btn = document.querySelector('.copy-btn');
+                const original = btn.innerText;
+                btn.innerText = "Copied!";
+                setTimeout(() => btn.innerText = original, 2000);
+            });
+        }
+    </script>
+</body>
+</html>
